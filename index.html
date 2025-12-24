@@ -1,0 +1,2063 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Future Beats: AI Music Lab (Öğrenci Sürümü)</title>
+
+  <!--
+    Future Beats: AI Music Lab
+    Tek dosya (index.html) — GitHub Pages uyumlu.
+    İçerik:
+      - Modül 1: Enstrüman Tanıma (Teachable Machine + kamera)
+      - Modül 2: Ses Laboratuvarı (mikrofon, dalga formu, nota tahmini, efektler)
+      - Modül 3: Prompt Atölyesi (metinden müziğe prompt yazma simülatörü)
+      - Modül 4: Araç Atlası (AI araçları arama/filtreleme)
+      - Modül 5: Görevler & Rozetler (öğrenci motivasyonu)
+  -->
+
+  <style>
+    :root{
+      --bg: #0b1020;
+      --panel: rgba(255,255,255,0.07);
+      --panel2: rgba(255,255,255,0.10);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.72);
+      --dim: rgba(255,255,255,0.55);
+      --border: rgba(255,255,255,0.15);
+      --good: #2ce2a0;
+      --warn: #ffcc66;
+      --bad: #ff6b6b;
+      --accent: #7aa2ff;
+      --accent2: #c792ff;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 18px;
+      --radius2: 28px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    *{ box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 700px at 20% 10%, rgba(122,162,255,0.25), transparent 60%),
+        radial-gradient(1000px 600px at 80% 20%, rgba(199,146,255,0.20), transparent 55%),
+        radial-gradient(900px 500px at 50% 90%, rgba(44,226,160,0.12), transparent 55%),
+        linear-gradient(180deg, #070b17, #0b1020 35%, #080b16);
+      overflow-x: hidden;
+    }
+
+    a{ color: var(--accent); text-decoration: none; }
+    a:hover{ text-decoration: underline; }
+
+    .app{
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 14px;
+      padding: 18px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header{
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background: linear-gradient(180deg, rgba(11,16,32,0.85), rgba(11,16,32,0.55));
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      padding: 14px 14px 10px 14px;
+    }
+
+    .topbar{
+      display:flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand{
+      display:flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 260px;
+    }
+    .brand .title{
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      font-size: 16px;
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .brand .subtitle{
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chiprow{
+      display:flex;
+      gap: 8px;
+      align-items:center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .chip{
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+      user-select: none;
+    }
+    .chip strong{ color: var(--text); font-weight: 700; }
+    .dot{
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.08);
+    }
+    .dot.good{ background: var(--good); }
+    .dot.warn{ background: var(--warn); }
+    .dot.bad{ background: var(--bad); }
+
+    nav{
+      margin-top: 10px;
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab{
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      padding: 9px 12px;
+      border-radius: 999px;
+      cursor:pointer;
+      font-size: 13px;
+      transition: 160ms ease;
+      display:flex;
+      align-items:center;
+      gap: 8px;
+    }
+    .tab:hover{ background: rgba(255,255,255,0.07); color: var(--text); }
+    .tab.active{
+      background: linear-gradient(90deg, rgba(122,162,255,0.25), rgba(199,146,255,0.18));
+      color: var(--text);
+      border-color: rgba(122,162,255,0.45);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.25);
+    }
+
+    main{
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .panel{
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .grid2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 960px){
+      .grid2{ grid-template-columns: 1fr; }
+      .brand{ min-width: unset; }
+    }
+
+    h2{
+      margin: 0 0 8px 0;
+      font-size: 18px;
+      letter-spacing: 0.2px;
+    }
+    h3{
+      margin: 14px 0 8px 0;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+    }
+    p{ margin: 8px 0; color: var(--muted); line-height: 1.5; }
+
+    .kicker{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: rgba(255,255,255,0.68);
+      border-left: 3px solid rgba(122,162,255,0.55);
+      padding-left: 10px;
+      margin: 8px 0 14px 0;
+    }
+
+    .row{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn{
+      background: linear-gradient(90deg, rgba(122,162,255,0.25), rgba(199,146,255,0.18));
+      border: 1px solid rgba(122,162,255,0.45);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: 160ms ease;
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      user-select:none;
+    }
+    .btn:hover{ transform: translateY(-1px); }
+    .btn:disabled{
+      opacity: 0.5;
+      cursor:not-allowed;
+      transform: none;
+    }
+    .btn.secondary{
+      background: rgba(255,255,255,0.05);
+      border-color: var(--border);
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .btn.secondary:hover{ color: var(--text); background: rgba(255,255,255,0.07); }
+    .btn.danger{
+      background: rgba(255,107,107,0.14);
+      border-color: rgba(255,107,107,0.35);
+    }
+
+    .input, .select, .textarea{
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.25);
+      color: var(--text);
+      outline: none;
+      font-size: 13px;
+    }
+    .textarea{ min-height: 120px; resize: vertical; }
+    .input::placeholder, .textarea::placeholder{ color: rgba(255,255,255,0.45); }
+
+    .hint{
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .badge.good{ border-color: rgba(44,226,160,0.35); background: rgba(44,226,160,0.10); color: rgba(255,255,255,0.86); }
+    .badge.warn{ border-color: rgba(255,204,102,0.35); background: rgba(255,204,102,0.10); color: rgba(255,255,255,0.86); }
+    .badge.bad{ border-color: rgba(255,107,107,0.35); background: rgba(255,107,107,0.10); color: rgba(255,255,255,0.86); }
+
+    .split{
+      display:grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 14px;
+    }
+    @media (max-width: 960px){ .split{ grid-template-columns: 1fr; } }
+
+    .videoWrap{
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      background: rgba(0,0,0,0.25);
+      position: relative;
+      min-height: 260px;
+    }
+    video{
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display:block;
+      background: rgba(0,0,0,0.35);
+    }
+    .overlay{
+      position:absolute;
+      inset: 0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 14px;
+      text-align:center;
+      pointer-events:none;
+      color: rgba(255,255,255,0.85);
+      background: linear-gradient(180deg, rgba(0,0,0,0.10), rgba(0,0,0,0.25));
+      font-size: 13px;
+    }
+
+    .cardlist{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1000px){ .cardlist{ grid-template-columns: repeat(2, 1fr);} }
+    @media (max-width: 640px){ .cardlist{ grid-template-columns: 1fr;} }
+
+    .toolcard{
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      padding: 12px;
+      transition: 160ms ease;
+    }
+    .toolcard:hover{ transform: translateY(-2px); background: rgba(255,255,255,0.06); }
+    .toolname{
+      font-weight: 800;
+      margin: 0 0 6px 0;
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .toolmeta{
+      font-size: 12px;
+      color: var(--dim);
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 6px 0 8px 0;
+    }
+    .toolmeta span{
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      border-radius: 999px;
+      padding: 5px 8px;
+    }
+
+    .hr{
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    canvas{
+      width: 100%;
+      height: 170px;
+      display:block;
+      border-radius: 16px;
+      background: rgba(0,0,0,0.22);
+      border: 1px solid var(--border);
+    }
+
+    footer{
+      color: rgba(255,255,255,0.55);
+      font-size: 12px;
+      padding: 8px 0 14px 0;
+      text-align: center;
+    }
+
+    .hidden{ display:none !important; }
+
+    .mini{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: rgba(255,255,255,0.68);
+      white-space: pre-wrap;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .progressWrap{
+      display:flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .meter{
+      flex: 1;
+      min-width: 200px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow:hidden;
+      height: 14px;
+      position: relative;
+    }
+    .meter > div{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(44,226,160,0.65), rgba(122,162,255,0.55), rgba(199,146,255,0.55));
+      transition: width 240ms ease;
+    }
+    .meterLabel{
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 220px;
+    }
+
+    .twoCols{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 780px){ .twoCols{ grid-template-columns: 1fr; } }
+
+    .callout{
+      border: 1px dashed rgba(255,255,255,0.22);
+      border-radius: 18px;
+      padding: 12px;
+      background: rgba(255,255,255,0.04);
+    }
+
+    .kbd{
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.25);
+      color: rgba(255,255,255,0.80);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <header>
+      <div class="topbar">
+        <div class="brand">
+          <div class="title">🎶 Future Beats: AI Music Lab <span class="badge" id="versionBadge">v1.0 — Öğrenci</span></div>
+          <div class="subtitle">Yapay zekâ + müzik = deney yaparak öğrenme. (Tek dosya / GitHub Pages)</div>
+        </div>
+        <div class="chiprow">
+          <div class="chip"><span class="dot" id="netDot"></span> <span>Ağ:</span> <strong id="netLabel">Kontrol ediliyor…</strong></div>
+          <div class="chip"><span class="dot" id="camDot"></span> <span>Kamera:</span> <strong id="camLabel">Kapalı</strong></div>
+          <div class="chip"><span class="dot" id="micDot"></span> <span>Mikrofon:</span> <strong id="micLabel">Kapalı</strong></div>
+          <div class="chip"><span class="dot" id="aiDot"></span> <span>AI:</span> <strong id="aiLabel">Hazır değil</strong></div>
+        </div>
+      </div>
+
+      <nav id="tabs">
+        <button class="tab active" data-tab="home">🏠 Başlangıç</button>
+        <button class="tab" data-tab="instrument">🎻 Enstrüman Tanıma</button>
+        <button class="tab" data-tab="audio">🎙️ Ses Laboratuvarı</button>
+        <button class="tab" data-tab="prompt">✍️ Prompt Atölyesi</button>
+        <button class="tab" data-tab="atlas">🧰 Araç Atlası</button>
+        <button class="tab" data-tab="tasks">🏆 Görevler</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- HOME -->
+      <section class="panel" id="tab-home">
+        <h2>Başlangıç: Bu laboratuvarda ne yapacağız?</h2>
+        <div class="kicker">
+Bu uygulama bir "ders videosu" değil; bir "deney seti".
+Öğrenci olarak hedefin: tıklamak, denemek, gözlemlemek, sonuç yazmak.
+        </div>
+
+        <div class="grid2">
+          <div class="callout">
+            <h3>🎯 Hedefler</h3>
+            <p>1) Yapay zekânın <b>sınıflandırma</b> mantığını enstrüman tanıma ile görmek.</p>
+            <p>2) Sesin fiziksel özelliklerini: <b>dalga</b>, <b>frekans</b>, <b>nota</b> olarak keşfetmek.</p>
+            <p>3) Metinden müzik üreten sistemlerde <b>prompt</b> yazmanın nasıl çalıştığını öğrenmek.</p>
+            <p>4) AI müzik araçlarını bir “harita” gibi tanıyıp doğru yerde kullanmak.</p>
+          </div>
+
+          <div class="callout">
+            <h3>⚠️ Güvenlik / Etik / Telif (Kısa ama önemli)</h3>
+            <p><b>Ses klonlama</b> gibi araçlar eğlenceli görünür ama izinsiz kullanılırsa etik dışı ve risklidir.</p>
+            <p>Bu laboratuvar “yapma” değil, “anlama” odaklı. Her modülde küçük “etik notlar” göreceksin.</p>
+            <p class="hint">Not: Bu sayfa internette herkese açık olabilir (GitHub Pages). Kişisel bilgi paylaşma.</p>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="split">
+          <div>
+            <h3>🚀 Hızlı Başla</h3>
+            <p><b>Önerilen sıra:</b></p>
+            <div class="mini">
+1) 🎻 Enstrüman Tanıma
+   - Kamera izni ver
+   - Öğretmenin hazırladığı model URL'yi gir
+   - Tahminleri izle, örnekleri değiştir
+
+2) 🎙️ Ses Laboratuvarı
+   - Mikrofon izni ver
+   - Dalga formunu izle
+   - "Nota Tahmini" aç, farklı notalar söyle/çal
+   - Filtre/eko ile sesin değişimini gözlemle
+
+3) ✍️ Prompt Atölyesi
+   - Bir duygu + tempo + enstrüman seç
+   - Sistem sana “iyi prompt” yazmayı öğretsin
+
+4) 🧰 Araç Atlası
+   - Arama/filtre ile araçları keşfet
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button class="btn secondary" id="resetAllBtn">🧹 Tüm İlerlemeyi Sıfırla</button>
+              <span class="hint">Bu, rozetleri ve görev kayıtlarını siler (tarayıcı hafızası).</span>
+            </div>
+          </div>
+
+          <div>
+            <h3>📊 İlerleme</h3>
+            <p>Görevleri yaptıkça bu bar dolacak. Bu bir not sistemi değil; “kendini takip etme” sistemi.</p>
+            <div class="progressWrap">
+              <div class="meter"><div id="overallMeter"></div></div>
+              <div class="meterLabel"><b id="overallPct">0%</b> • <span id="overallText">Henüz görev yok.</span></div>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>🔧 Teknik Not</h3>
+            <p>Bu sayfa tarayıcıda çalışır. Kamera/mikrofon izinleri gerekir. Bazı okul bilgisayarlarında engel olabilir.</p>
+            <p class="hint">Chrome önerilir. iOS Safari’de bazı ses özellikleri sınırlı olabilir.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSTRUMENT -->
+      <section class="panel hidden" id="tab-instrument">
+        <h2>🎻 Enstrüman Tanıma (AI Sınıflandırma Deneyi)</h2>
+        <p>
+          Burada bir yapay zekâ modeline (Teachable Machine) <b>görüntü</b> gösterip
+          “Bu gitar mı? Keman mı? Flüt mü?” gibi sınıflandırma yaptırıyoruz.
+        </p>
+
+        <div class="callout">
+          <h3>🧠 Mini açıklama: Bu AI ne yapıyor?</h3>
+          <p>
+            Model, kameradan gelen görüntüyü “piksel” olarak alır ve daha önce öğrendiği örneklerle karşılaştırır.
+            Yani: <b>çok örnek → daha iyi tahmin</b>.
+          </p>
+          <p class="hint">
+            Bu modülde “AI” sihir değil: iyi veri + doğru etiket + tekrar.
+          </p>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="split">
+          <div>
+            <h3>1) Model Bağla</h3>
+
+            <div class="twoCols">
+              <div>
+                <label><b>Teachable Machine Model URL</b></label>
+                <input class="input" id="tmUrl" placeholder="Örn: https://teachablemachine.withgoogle.com/models/XXXXXXX/" />
+                <div class="hint">
+                  Teachable Machine'de “Export model → Tensorflow.js” seçince bir link görürsün.
+                  Buraya model sayfasının URL’sini yapıştır.
+                </div>
+              </div>
+              <div>
+                <label><b>Etiketler (opsiyonel)</b></label>
+                <input class="input" id="labelHints" placeholder="gitar, keman, flüt, davul (virgülle)" />
+                <div class="hint">
+                  Eğer modelin etiketleri farklıysa buraya yazabilirsin; sadece açıklama için kullanıyoruz.
+                </div>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button class="btn" id="loadModelBtn">🧩 Modeli Yükle</button>
+              <button class="btn secondary" id="saveModelBtn">💾 Kaydet</button>
+              <button class="btn secondary" id="clearModelBtn">🗑️ Temizle</button>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>2) Kamerayı Aç</h3>
+            <p>Kamera açılınca model sürekli tahmin yapabilir (performansa göre ayarlanabilir).</p>
+
+            <div class="row">
+              <button class="btn" id="startCamBtn">📷 Kamera Aç</button>
+              <button class="btn secondary" id="stopCamBtn" disabled>🛑 Kamera Kapat</button>
+              <span class="badge" id="camStatusBadge">Kamera kapalı.</span>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>3) Tahmin Ayarları</h3>
+            <div class="twoCols">
+              <div>
+                <label><b>Tahmin hızı</b> (ms)</label>
+                <input class="input" id="predictInterval" type="number" value="250" min="80" max="2000" />
+                <div class="hint">Düşürürsen daha sık tahmin yapar, bilgisayarı yorabilir. 200–400 arası iyidir.</div>
+              </div>
+              <div>
+                <label><b>Güven eşiği</b> (0–1)</label>
+                <input class="input" id="confidenceThreshold" type="number" value="0.55" step="0.05" min="0.05" max="0.95" />
+                <div class="hint">Modelin “eminim” demesi için gereken minimum güven. 0.5–0.7 iyi bir aralıktır.</div>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button class="btn secondary" id="toggleAutoPredictBtn" disabled>▶️ Otomatik Tahmin: Kapalı</button>
+              <button class="btn secondary" id="singlePredictBtn" disabled>🎯 Tek Sefer Tahmin</button>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Öğrenci Görevi (Mini)</h3>
+            <div class="callout">
+              <p><b>Görev:</b> 3 farklı enstrüman göster ve AI’nin tahmin yüzdelerini not al.</p>
+              <p class="hint">
+                İpucu: Aynı enstrümanı farklı açıdan gösterince güven değişiyor mu?
+                Işık artınca/azalınca ne oluyor?
+              </p>
+              <div class="row">
+                <button class="btn" id="taskInstrumentDoneBtn">✅ Bu görevi yaptım</button>
+                <span class="badge" id="taskInstrumentBadge">Henüz işaretlenmedi</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3>Canlı Kamera</h3>
+            <div class="videoWrap">
+              <video id="camVideo" playsinline muted></video>
+              <div class="overlay" id="camOverlay">
+                Kamera kapalı. <br/>Önce modeli yükle, sonra kamerayı aç.
+              </div>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Tahmin Sonucu</h3>
+            <div class="callout">
+              <div class="row">
+                <span class="badge" id="predMainBadge">Sonuç: -</span>
+                <span class="badge" id="predConfBadge">Güven: -</span>
+              </div>
+              <div style="margin-top:10px;" class="mini" id="predList">Model yüklenmedi.</div>
+              <p class="hint">
+                “Güven” yüzdesi %100 doğru demek değildir. Sadece modelin “ben böyle öğrenmiştim” demesidir.
+              </p>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Öğretmen Notu (Teknik)</h3>
+            <p class="hint">
+              Bu bölüm Teachable Machine’in TFJS export’unu kullanır.
+              Model URL doğruysa otomatik olarak <span class="kbd">model.json</span> ve <span class="kbd">metadata.json</span> yüklenir.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIO -->
+      <section class="panel hidden" id="tab-audio">
+        <h2>🎙️ Ses Laboratuvarı (Dalgayı Gör, Notayı Tahmin Et, Efekt Uygula)</h2>
+        <p>
+          Bu modülde mikrofonu açıyoruz. Sonra:
+          <b>dalga formunu</b> izliyoruz, <b>frekans</b> ölçüyoruz, <b>nota</b> tahmini yapıyoruz.
+          En son basit efektlerle (filtre, eko, distortion) sesi değiştiriyoruz.
+        </p>
+
+        <div class="grid2">
+          <div class="callout">
+            <h3>🧪 Deney fikri</h3>
+            <p>
+              Aynı notayı <b>hım</b> diye söyle ve bir enstrümanda çal (örn. gitar). Tahmini karşılaştır.
+              İnsan sesi ve enstrüman sesi aynı frekansta olsa bile tınıları farklıdır.
+            </p>
+          </div>
+          <div class="callout">
+            <h3>⚠️ Etik not</h3>
+            <p>
+              Mikrofon kaydı “teknik olarak” hassas bir şeydir. Bu uygulama sesi sunucuya göndermez,
+              sadece tarayıcı içinde işler. Yine de izin veriyorsun; dikkatli ol.
+            </p>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="split">
+          <div>
+            <h3>Mikrofon Kontrolü</h3>
+            <div class="row">
+              <button class="btn" id="startMicBtn">🎤 Mikrofon Aç</button>
+              <button class="btn secondary" id="stopMicBtn" disabled>🛑 Mikrofon Kapat</button>
+              <span class="badge" id="micStatusBadge">Mikrofon kapalı.</span>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Görselleştirme</h3>
+            <canvas id="waveCanvas" width="900" height="220"></canvas>
+            <div class="hint">
+              Dalga ne kadar “büyük” görünürse ses o kadar yüksek (genlik). Dalga sıklaşırsa frekans artar (ince ses).
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Nota Tahmini (Basit Pitch Detection)</h3>
+            <div class="twoCols">
+              <div>
+                <button class="btn secondary" id="togglePitchBtn" disabled>🎼 Nota Tahmini: Kapalı</button>
+                <div class="hint">Bu özellik CPU kullanır. Açınca sesin temel frekansını bulup en yakın notayı tahmin eder.</div>
+              </div>
+              <div>
+                <div class="badge" id="pitchBadge">Frekans: - Hz</div>
+                <div class="badge" id="noteBadge">Nota: -</div>
+              </div>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Efektler (Basit)</h3>
+            <p class="hint">
+              Bunlar “AI” değil; Web Audio efektleri. Ama AI ses işleme mantığını anlamak için şahane:
+              AI da sonuçta sesi filtreleyip dönüştürür, sadece daha zeki bir şekilde.
+            </p>
+
+            <div class="twoCols">
+              <div>
+                <label><b>Ses Seviyesi (Gain)</b></label>
+                <input class="input" id="gainSlider" type="range" min="0" max="2" step="0.01" value="1" disabled />
+                <div class="hint">Sesi aç/kıs. 1 normaldir.</div>
+              </div>
+              <div>
+                <label><b>Alçak Geçiren Filtre (Low-pass)</b></label>
+                <input class="input" id="lpSlider" type="range" min="200" max="12000" step="10" value="12000" disabled />
+                <div class="hint">Kısınca tizler kaybolur, ses “boğuk” olur.</div>
+              </div>
+
+              <div>
+                <label><b>Eko (Delay)</b></label>
+                <input class="input" id="delaySlider" type="range" min="0" max="0.75" step="0.01" value="0" disabled />
+                <div class="hint">Artırınca yankı gibi tekrarlar.</div>
+              </div>
+              <div>
+                <label><b>Distortion</b></label>
+                <input class="input" id="distSlider" type="range" min="0" max="100" step="1" value="0" disabled />
+                <div class="hint">Gitar “drive” hissi. Abartınca gürültü olur.</div>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button class="btn secondary" id="resetFxBtn" disabled>🔄 Efektleri Sıfırla</button>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Öğrenci Görevi (Mini)</h3>
+            <div class="callout">
+              <p><b>Görev:</b> 1) Bir notayı sabit söyle, frekans/nota tahminini yaz. 2) Filtreyi kıs ve değişimi tarif et.</p>
+              <div class="row">
+                <button class="btn" id="taskAudioDoneBtn">✅ Bu görevi yaptım</button>
+                <span class="badge" id="taskAudioBadge">Henüz işaretlenmedi</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3>Sonuçlar & Not Defteri</h3>
+            <p>Buraya kısa gözlemler yaz. İstersen kopyalayıp öğretmene gönderebilirsin.</p>
+            <textarea class="textarea" id="audioNotes" placeholder="Örn: 'A4 (La) söylediğimde 438–442 Hz arası gösterdi. Filtreyi 1000Hz'e indirince ses boğuklaştı...'"></textarea>
+            <div class="row" style="margin-top:10px;">
+              <button class="btn secondary" id="saveAudioNotesBtn">💾 Notları Kaydet</button>
+              <button class="btn secondary" id="copyAudioNotesBtn">📋 Kopyala</button>
+              <span class="hint">Notlar tarayıcıda saklanır (localStorage).</span>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Mini Teori</h3>
+            <div class="mini" id="audioTheory">
+Frekans (Hz): Saniyede kaç titreşim.
+- 440 Hz ≈ A4 (La)
+- Frekans artarsa ses incelir.
+- Frekans azalırsa ses kalınlaşır.
+
+Tını: Aynı nota bile farklı enstrümanda farklı duyulur.
+Çünkü üst harmonikler farklıdır.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROMPT -->
+      <section class="panel hidden" id="tab-prompt">
+        <h2>✍️ Prompt Atölyesi (Metinden Müziğe “İyi İstem” Yazma)</h2>
+        <p>
+          Suno/Udio gibi araçlarda “ne istediğini” yazarsın. AI bir besteci gibi yorumlar.
+          Burada gerçek müzik üretmiyoruz; <b>iyi prompt yazmayı</b> öğreniyoruz.
+        </p>
+
+        <div class="callout">
+          <h3>🧠 İyi prompt 4 parçadan oluşur</h3>
+          <p><b>(1) Tür / Stil</b> • <b>(2) Duygu</b> • <b>(3) Tempo / Enerji</b> • <b>(4) Enstrüman / Atmosfer</b></p>
+          <p class="hint">Ekstra: vokal olsun mu? hangi dil? yapı: intro-verse-chorus?</p>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="grid2">
+          <div>
+            <h3>Prompt Oluşturucu</h3>
+
+            <div class="twoCols">
+              <div>
+                <label><b>Tür / Stil</b></label>
+                <select class="select" id="genreSel">
+                  <option value="lofi hip hop">Lo-fi hip hop</option>
+                  <option value="pop">Pop</option>
+                  <option value="rock">Rock</option>
+                  <option value="electronic">Elektronik</option>
+                  <option value="orchestral cinematic">Sinematik / Orkestra</option>
+                  <option value="jazz">Jazz</option>
+                  <option value="traditional turkish">Geleneksel Türk müziği (modern yorum)</option>
+                </select>
+              </div>
+              <div>
+                <label><b>Duygu</b></label>
+                <select class="select" id="moodSel">
+                  <option value="uplifting">Yükselten / umutlu</option>
+                  <option value="melancholic">Hüzünlü</option>
+                  <option value="energetic">Enerjik</option>
+                  <option value="calm">Sakin</option>
+                  <option value="mysterious">Gizemli</option>
+                  <option value="epic">Epik</option>
+                </select>
+              </div>
+
+              <div>
+                <label><b>Tempo</b></label>
+                <select class="select" id="tempoSel">
+                  <option value="slow (70-90 bpm)">Yavaş (70–90 BPM)</option>
+                  <option value="mid-tempo (95-120 bpm)">Orta (95–120 BPM)</option>
+                  <option value="fast (125-160 bpm)">Hızlı (125–160 BPM)</option>
+                </select>
+              </div>
+              <div>
+                <label><b>Enstrümanlar</b></label>
+                <select class="select" id="instSel">
+                  <option value="piano, warm pads, soft drums">Piyano + yumuşak davul</option>
+                  <option value="acoustic guitar, light percussion">Akustik gitar + hafif perküsyon</option>
+                  <option value="strings, brass, big drums">Yaylı + bakır üflemeli + büyük davul</option>
+                  <option value="synth bass, arpeggiated synths, punchy drums">Synth bass + arpej synth + punchy davul</option>
+                  <option value="ney, kanun, bendir (modern production)">Ney + kanun + bendir (modern prod.)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <label><b>Ek detay (opsiyonel)</b></label>
+              <input class="input" id="extraInput" placeholder="Örn: 'no vocals', 'intro-verse-chorus', 'night city ambience', 'vintage tape hiss'">
+              <div class="hint">Kısa yaz. AI için “net istek” iyidir.</div>
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button class="btn" id="makePromptBtn">✨ Prompt Üret</button>
+              <button class="btn secondary" id="copyPromptBtn" disabled>📋 Kopyala</button>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Öğrenci Görevi (Mini)</h3>
+            <div class="callout">
+              <p><b>Görev:</b> Aynı türde 2 prompt yaz: biri “sakin”, biri “enerjik”. Sonra farklarını 2 cümle ile anlat.</p>
+              <div class="row">
+                <button class="btn" id="taskPromptDoneBtn">✅ Bu görevi yaptım</button>
+                <span class="badge" id="taskPromptBadge">Henüz işaretlenmedi</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3>Üretilen Prompt</h3>
+            <div class="mini" id="promptOutput">Henüz prompt üretilmedi.</div>
+
+            <div class="hr"></div>
+
+            <h3>Prompt Kalite Kontrolü (Mini Rubrik)</h3>
+            <div class="mini" id="promptRubric">
+✅ Net mi? (Belirsiz kelime sayısı az)
+✅ Tür + duygu + tempo var mı?
+✅ Enstrüman/atmosfer belirtildi mi?
+✅ “İstemediğin şey” yazıldı mı? (no vocals gibi)
+⚠️ Çok uzun mu? (Aşırı uzun prompt bazen AI’yi dağıtır)
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Etik / Telif Notu</h3>
+            <p class="hint">
+              “Şu şarkının aynısını yap” gibi istemler telif açısından sorunlu olabilir.
+              Bunun yerine “benzer duygu / benzer enstrümantasyon” gibi genel tanımlar kullanmak daha güvenli.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ATLAS -->
+      <section class="panel hidden" id="tab-atlas">
+        <h2>🧰 Araç Atlası (AI Müzik Araçları Haritası)</h2>
+        <p>
+          Bu bölüm “hangi araç ne işe yarar?” sorusuna hızlı cevap verir.
+          Arama yapabilir, modüle göre filtreleyebilirsin.
+        </p>
+
+        <div class="grid2">
+          <div>
+            <label><b>Ara</b></label>
+            <input class="input" id="toolSearch" placeholder="Örn: suno, voicemod, stem, ayırma, ses..." />
+            <div class="hint">İsim, açıklama veya etiketlerden arar.</div>
+          </div>
+          <div>
+            <label><b>Modüle göre filtre</b></label>
+            <select class="select" id="moduleFilter">
+              <option value="all">Hepsi</option>
+              <option value="Modül 1">Modül 1 (Temeller / Eğlenceli başlangıç)</option>
+              <option value="Modül 2">Modül 2 (Ses / Vokal / Klonlama)</option>
+              <option value="Modül 3">Modül 3 (Müzik Üretimi)</option>
+              <option value="Modül 4">Modül 4 (Düzenleme / Ayırma)</option>
+              <option value="Modül 5">Modül 5 (Aranje / Remix)</option>
+            </select>
+            <div class="hint">Hocanın tablolarındaki “uygulamada nerede kullanılabilir” mantığı.</div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <span class="badge" id="toolCountBadge">0 araç</span>
+          <button class="btn secondary" id="resetToolFiltersBtn">🔄 Filtreleri Sıfırla</button>
+        </div>
+
+        <div style="margin-top:12px;" class="cardlist" id="toolCards"></div>
+
+        <div class="hr"></div>
+
+        <div class="callout">
+          <h3>Öğrenci Görevi (Mini)</h3>
+          <p><b>Görev:</b> Bir “müzik üretimi” aracı seç. Ne işe yaradığını 1 cümleyle yaz. Hangi derste kullanılır?</p>
+          <div class="row">
+            <button class="btn" id="taskAtlasDoneBtn">✅ Bu görevi yaptım</button>
+            <span class="badge" id="taskAtlasBadge">Henüz işaretlenmedi</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TASKS -->
+      <section class="panel hidden" id="tab-tasks">
+        <h2>🏆 Görevler & Rozetler</h2>
+        <p>
+          Buradaki amaç “not” değil; öğrenme alışkanlığı.
+          Tamamladığın görevler tarayıcında saklanır.
+        </p>
+
+        <div class="callout">
+          <h3>Rozet Mantığı</h3>
+          <p>
+            Her görev bir “deney” demek. Deney yaparsan rozet kazanırsın.
+            Rozetler: <b>Keşifçi</b>, <b>Ses Dedektifi</b>, <b>Prompt Ustası</b>, <b>Araç Kâşifi</b>.
+          </p>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="grid2">
+          <div>
+            <h3>Görev Listesi</h3>
+            <div class="mini" id="taskListMini"></div>
+            <div class="row" style="margin-top:12px;">
+              <button class="btn secondary" id="exportProgressBtn">⬇️ İlerlemeyi Dışa Aktar (JSON)</button>
+              <button class="btn secondary" id="importProgressBtn">⬆️ İlerlemeyi İçeri Al (JSON)</button>
+              <input type="file" id="importFile" class="hidden" accept="application/json">
+            </div>
+            <p class="hint">Bu özellik sınıfta cihaz değişirse ilerlemeyi taşımak için.</p>
+          </div>
+
+          <div>
+            <h3>Rozetler</h3>
+            <div class="row" style="margin-bottom:10px;">
+              <span class="badge" id="badgeExplorer">🧭 Keşifçi: Kapalı</span>
+              <span class="badge" id="badgeAudio">🎧 Ses Dedektifi: Kapalı</span>
+              <span class="badge" id="badgePrompt">🪄 Prompt Ustası: Kapalı</span>
+              <span class="badge" id="badgeAtlas">🧰 Araç Kâşifi: Kapalı</span>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Toplam İlerleme</h3>
+            <div class="progressWrap">
+              <div class="meter"><div id="overallMeter2"></div></div>
+              <div class="meterLabel"><b id="overallPct2">0%</b> • <span id="overallText2">Henüz görev yok.</span></div>
+            </div>
+
+            <div class="hr"></div>
+
+            <h3>Önerilen “Mini Rapor” Formatı</h3>
+            <div class="mini">
+1) Enstrüman tanıma:
+   - En yüksek güven: ...
+   - En düşük güven: ...
+   - Neden böyle oldu? (ışık/açı/arka plan?)
+
+2) Ses laboratuvarı:
+   - Tahmin edilen nota/frekans: ...
+   - Filtre/eko etkisi: ...
+
+3) Prompt:
+   - Sakin prompt: ...
+   - Enerjik prompt: ...
+   - Farklar: ...
+
+4) Araç atlası:
+   - Seçtiğim araç: ...
+   - Derste kullanım: ...
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer>
+      Future Beats: AI Music Lab • Tek dosya • GitHub Pages uyumlu • Öğrenci sürümü
+    </footer>
+  </div>
+
+  <!-- TFJS + TeachableMachine (sadece enstrüman tanıma için) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+  <script>
+    /************************************************************
+     * 0) Küçük yardımcılar & durum yönetimi
+     ************************************************************/
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    const state = {
+      // instrument
+      tmModel: null,
+      tmUrl: "",
+      camStream: null,
+      autoPredict: false,
+      predictTimer: null,
+
+      // audio
+      audioCtx: null,
+      micStream: null,
+      analyser: null,
+      micSource: null,
+      gainNode: null,
+      lpFilter: null,
+      delayNode: null,
+      delayFeedback: null,
+      distNode: null,
+      pitchEnabled: false,
+
+      // tasks
+      tasks: {
+        instrument: false,
+        audio: false,
+        prompt: false,
+        atlas: false
+      }
+    };
+
+    const LS_KEYS = {
+      tmUrl: "fb_tm_url",
+      labelHints: "fb_label_hints",
+      audioNotes: "fb_audio_notes",
+      tasks: "fb_tasks_v1"
+    };
+
+    function setDot(dotEl, labelEl, status, text){
+      // status: good / warn / bad
+      dotEl.classList.remove("good","warn","bad");
+      if(status) dotEl.classList.add(status);
+      labelEl.textContent = text;
+    }
+
+    function toast(message, kind="good"){
+      // Basit toast yerine badge üzerinden “durum” güncellemesi yapıyoruz.
+      // (Bu uygulama tek dosya; minimal tutalım ama yardımcı olsun.)
+      console.log("[Toast]", kind, message);
+    }
+
+    function safeUrl(u){
+      try {
+        const url = new URL(u);
+        return url.toString();
+      } catch {
+        return "";
+      }
+    }
+
+    function saveLocal(){
+      localStorage.setItem(LS_KEYS.tmUrl, state.tmUrl || "");
+      localStorage.setItem(LS_KEYS.tasks, JSON.stringify(state.tasks));
+    }
+
+    function loadLocal(){
+      const u = localStorage.getItem(LS_KEYS.tmUrl) || "";
+      const hints = localStorage.getItem(LS_KEYS.labelHints) || "";
+      const notes = localStorage.getItem(LS_KEYS.audioNotes) || "";
+      let tasks = null;
+      try { tasks = JSON.parse(localStorage.getItem(LS_KEYS.tasks) || "null"); } catch {}
+      if(tasks && typeof tasks === "object"){
+        state.tasks = { ...state.tasks, ...tasks };
+      }
+      $("#tmUrl").value = u;
+      $("#labelHints").value = hints;
+      $("#audioNotes").value = notes;
+      state.tmUrl = u;
+
+      syncTaskBadges();
+      renderTaskList();
+      updateOverallProgress();
+    }
+
+    function resetAll(){
+      // Dikkat: Tam sıfırlama
+      Object.values(LS_KEYS).forEach(k => localStorage.removeItem(k));
+      state.tasks = { instrument:false, audio:false, prompt:false, atlas:false };
+      $("#tmUrl").value = "";
+      $("#labelHints").value = "";
+      $("#audioNotes").value = "";
+      state.tmUrl = "";
+      stopCamera();
+      stopMic();
+      clearModel();
+      syncTaskBadges();
+      renderTaskList();
+      updateOverallProgress();
+    }
+
+    /************************************************************
+     * 1) Sekmeler
+     ************************************************************/
+    function showTab(name){
+      $$("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+      $$("main > section").forEach(s => s.classList.add("hidden"));
+      $("#tab-" + name).classList.remove("hidden");
+      // küçük UX: sayfanın üstüne kay
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    $$("#tabs .tab").forEach(btn => {
+      btn.addEventListener("click", () => showTab(btn.dataset.tab));
+    });
+
+    /************************************************************
+     * 2) Ağ durumları
+     ************************************************************/
+    function updateNet(){
+      const online = navigator.onLine;
+      const dot = $("#netDot");
+      const label = $("#netLabel");
+      if(online) setDot(dot,label,"good","Online");
+      else setDot(dot,label,"warn","Offline");
+    }
+    window.addEventListener("online", updateNet);
+    window.addEventListener("offline", updateNet);
+
+    /************************************************************
+     * 3) Enstrüman Tanıma — Teachable Machine
+     ************************************************************/
+    async function loadModel(){
+      const url = safeUrl($("#tmUrl").value.trim());
+      if(!url){
+        toast("Model URL geçersiz görünüyor.", "bad");
+        $("#aiLabel").textContent = "URL hatalı";
+        $("#aiDot").classList.add("bad");
+        return;
+      }
+      // Teachable Machine image model endpoint:
+      // model: <url>/model.json , metadata: <url>/metadata.json
+      const modelURL = url.endsWith("/") ? (url + "model.json") : (url + "/model.json");
+      const metadataURL = url.endsWith("/") ? (url + "metadata.json") : (url + "/metadata.json");
+
+      $("#predList").textContent = "Model yükleniyor… (İlk sefer biraz sürebilir)";
+      $("#aiLabel").textContent = "Yükleniyor…";
+      $("#aiDot").classList.remove("good","warn","bad"); $("#aiDot").classList.add("warn");
+
+      try{
+        state.tmModel = await tmImage.load(modelURL, metadataURL);
+        state.tmUrl = url;
+        saveLocal();
+
+        $("#predList").textContent = "Model yüklendi. Kamerayı açabilirsin.";
+        setDot($("#aiDot"), $("#aiLabel"), "good", "Model hazır");
+        $("#toggleAutoPredictBtn").disabled = false;
+        $("#singlePredictBtn").disabled = false;
+
+        // Etiket bilgisini göster
+        const classes = state.tmModel.getTotalClasses?.() ?? null;
+        const labels = state.tmModel.getClassLabels?.() ?? null;
+        if(labels && labels.length){
+          $("#predList").textContent = "Model Etiketleri: " + labels.join(", ") + "\\n\\nKamera açınca tahmin listesi burada görünecek.";
+        }
+
+      }catch(err){
+        console.error(err);
+        $("#predList").textContent = "Model yüklenemedi. URL doğru mu? İnternet var mı?\\n\\nHata: " + (err?.message || err);
+        setDot($("#aiDot"), $("#aiLabel"), "bad", "Model hatalı");
+      }
+    }
+
+    function saveModel(){
+      const url = $("#tmUrl").value.trim();
+      const hints = $("#labelHints").value.trim();
+      localStorage.setItem(LS_KEYS.tmUrl, url);
+      localStorage.setItem(LS_KEYS.labelHints, hints);
+      state.tmUrl = url;
+      toast("Model URL kaydedildi.");
+    }
+
+    function clearModel(){
+      state.tmModel = null;
+      state.tmUrl = "";
+      $("#tmUrl").value = "";
+      $("#predList").textContent = "Model yüklenmedi.";
+      $("#toggleAutoPredictBtn").disabled = true;
+      $("#singlePredictBtn").disabled = true;
+      $("#toggleAutoPredictBtn").textContent = "▶️ Otomatik Tahmin: Kapalı";
+      state.autoPredict = false;
+      stopAutoPredict();
+      setDot($("#aiDot"), $("#aiLabel"), "warn", "Hazır değil");
+      localStorage.removeItem(LS_KEYS.tmUrl);
+    }
+
+    async function startCamera(){
+      if(state.camStream) return;
+
+      // Model yoksa uyar
+      if(!state.tmModel){
+        $("#camOverlay").textContent = "Önce modeli yükle. Sonra kamerayı aç.";
+        toast("Önce modeli yüklemelisin.", "warn");
+        return;
+      }
+
+      try{
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        state.camStream = stream;
+        const vid = $("#camVideo");
+        vid.srcObject = stream;
+        await vid.play();
+
+        $("#camOverlay").classList.add("hidden");
+        $("#stopCamBtn").disabled = false;
+        $("#startCamBtn").disabled = true;
+        $("#camStatusBadge").textContent = "Kamera açık. Şimdi tahmin alabilirsin.";
+        $("#camStatusBadge").className = "badge good";
+
+        setDot($("#camDot"), $("#camLabel"), "good", "Açık");
+
+      }catch(err){
+        console.error(err);
+        $("#camOverlay").textContent = "Kamera açılamadı. İzin verdin mi?";
+        $("#camStatusBadge").textContent = "Kamera açılamadı.";
+        $("#camStatusBadge").className = "badge bad";
+        setDot($("#camDot"), $("#camLabel"), "bad", "Hata");
+      }
+    }
+
+    function stopCamera(){
+      if(state.camStream){
+        state.camStream.getTracks().forEach(t => t.stop());
+        state.camStream = null;
+      }
+      const vid = $("#camVideo");
+      vid.pause();
+      vid.srcObject = null;
+
+      $("#camOverlay").classList.remove("hidden");
+      $("#camOverlay").textContent = "Kamera kapalı. Önce modeli yükle, sonra kamerayı aç.";
+      $("#stopCamBtn").disabled = true;
+      $("#startCamBtn").disabled = false;
+
+      $("#camStatusBadge").textContent = "Kamera kapalı.";
+      $("#camStatusBadge").className = "badge";
+
+      setDot($("#camDot"), $("#camLabel"), "warn", "Kapalı");
+
+      // otomatik tahmini de kapat
+      state.autoPredict = false;
+      $("#toggleAutoPredictBtn").textContent = "▶️ Otomatik Tahmin: Kapalı";
+      stopAutoPredict();
+    }
+
+    function stopAutoPredict(){
+      if(state.predictTimer){
+        clearInterval(state.predictTimer);
+        state.predictTimer = null;
+      }
+    }
+
+    async function singlePredict(){
+      if(!state.tmModel || !state.camStream){
+        toast("Model + kamera gerekiyor.", "warn");
+        return;
+      }
+
+      const threshold = clamp(parseFloat($("#confidenceThreshold").value || "0.55"), 0.05, 0.95);
+      const vid = $("#camVideo");
+
+      try{
+        const predictions = await state.tmModel.predict(vid);
+        // predictions: [{className, probability}, ...]
+        predictions.sort((a,b) => b.probability - a.probability);
+
+        const top = predictions[0];
+        const conf = top ? top.probability : 0;
+
+        $("#predMainBadge").textContent = "Sonuç: " + (top?.className ?? "-");
+        $("#predConfBadge").textContent = "Güven: " + Math.round(conf*100) + "%";
+
+        // liste yaz
+        const lines = predictions.map(p => {
+          const pct = Math.round(p.probability*100);
+          const mark = (p.probability >= threshold) ? "✅" : "•";
+          return `${mark} ${p.className.padEnd(14," ")}  ${pct}%`;
+        });
+
+        $("#predList").textContent =
+          "Tahminler (yüksekten düşüğe):\\n" +
+          lines.join("\\n") +
+          "\\n\\nNot: Eşik ("+threshold+") üstündekiler ✅ olarak işaretlenir.";
+
+      }catch(err){
+        console.error(err);
+        $("#predList").textContent = "Tahmin hatası: " + (err?.message || err);
+      }
+    }
+
+    function toggleAutoPredict(){
+      if(!state.tmModel){
+        toast("Önce modeli yükle.", "warn");
+        return;
+      }
+      if(!state.camStream){
+        toast("Önce kamerayı aç.", "warn");
+        return;
+      }
+      state.autoPredict = !state.autoPredict;
+
+      if(state.autoPredict){
+        const ms = clamp(parseInt($("#predictInterval").value || "250", 10), 80, 2000);
+        $("#toggleAutoPredictBtn").textContent = "⏸️ Otomatik Tahmin: Açık";
+        stopAutoPredict();
+        state.predictTimer = setInterval(singlePredict, ms);
+      }else{
+        $("#toggleAutoPredictBtn").textContent = "▶️ Otomatik Tahmin: Kapalı";
+        stopAutoPredict();
+      }
+    }
+
+    /************************************************************
+     * 4) Ses Laboratuvarı — Web Audio
+     ************************************************************/
+    function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+
+    async function startMic(){
+      if(state.micStream) return;
+
+      try{
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        state.micStream = stream;
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AudioContext();
+
+        // Nodes
+        state.micSource = state.audioCtx.createMediaStreamSource(stream);
+
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 2048;
+
+        state.gainNode = state.audioCtx.createGain();
+        state.gainNode.gain.value = 1.0;
+
+        state.lpFilter = state.audioCtx.createBiquadFilter();
+        state.lpFilter.type = "lowpass";
+        state.lpFilter.frequency.value = 12000;
+
+        state.delayNode = state.audioCtx.createDelay(1.0);
+        state.delayNode.delayTime.value = 0.0;
+
+        state.delayFeedback = state.audioCtx.createGain();
+        state.delayFeedback.gain.value = 0.0;
+
+        // Delay feedback loop
+        state.delayNode.connect(state.delayFeedback);
+        state.delayFeedback.connect(state.delayNode);
+
+        state.distNode = state.audioCtx.createWaveShaper();
+        state.distNode.curve = makeDistortionCurve(0);
+        state.distNode.oversample = "4x";
+
+        // Graph:
+        // mic -> analyser -> lp -> dist -> delay -> gain -> destination
+        state.micSource
+          .connect(state.analyser);
+
+        state.analyser
+          .connect(state.lpFilter);
+
+        state.lpFilter
+          .connect(state.distNode);
+
+        state.distNode
+          .connect(state.delayNode);
+
+        state.delayNode
+          .connect(state.gainNode);
+
+        // Mix dry signal too (optional): add a little dry path
+        // Here we do a gentle mix for clarity:
+        const dryGain = state.audioCtx.createGain();
+        dryGain.gain.value = 0.7;
+        state.analyser.connect(dryGain);
+        dryGain.connect(state.gainNode);
+
+        state.gainNode
+          .connect(state.audioCtx.destination);
+
+        // UI enable
+        $("#stopMicBtn").disabled = false;
+        $("#startMicBtn").disabled = true;
+        $("#micStatusBadge").textContent = "Mikrofon açık. Dalga formu çiziliyor.";
+        $("#micStatusBadge").className = "badge good";
+        setDot($("#micDot"), $("#micLabel"), "good", "Açık");
+
+        $("#gainSlider").disabled = false;
+        $("#lpSlider").disabled = false;
+        $("#delaySlider").disabled = false;
+        $("#distSlider").disabled = false;
+        $("#resetFxBtn").disabled = false;
+        $("#togglePitchBtn").disabled = false;
+
+        drawWaveLoop();
+
+      }catch(err){
+        console.error(err);
+        $("#micStatusBadge").textContent = "Mikrofon açılamadı. İzin verdin mi?";
+        $("#micStatusBadge").className = "badge bad";
+        setDot($("#micDot"), $("#micLabel"), "bad", "Hata");
+      }
+    }
+
+    function stopMic(){
+      state.pitchEnabled = false;
+      $("#togglePitchBtn").textContent = "🎼 Nota Tahmini: Kapalı";
+      $("#pitchBadge").textContent = "Frekans: - Hz";
+      $("#noteBadge").textContent = "Nota: -";
+
+      if(state.micStream){
+        state.micStream.getTracks().forEach(t => t.stop());
+        state.micStream = null;
+      }
+      if(state.audioCtx){
+        // Kapatmadan önce try/catch
+        try{ state.audioCtx.close(); }catch{}
+        state.audioCtx = null;
+      }
+      state.analyser = null;
+      state.micSource = null;
+
+      $("#stopMicBtn").disabled = true;
+      $("#startMicBtn").disabled = false;
+      $("#micStatusBadge").textContent = "Mikrofon kapalı.";
+      $("#micStatusBadge").className = "badge";
+
+      setDot($("#micDot"), $("#micLabel"), "warn", "Kapalı");
+
+      $("#gainSlider").disabled = true;
+      $("#lpSlider").disabled = true;
+      $("#delaySlider").disabled = true;
+      $("#distSlider").disabled = true;
+      $("#resetFxBtn").disabled = true;
+      $("#togglePitchBtn").disabled = true;
+    }
+
+    function makeDistortionCurve(amount){
+      const k = typeof amount === "number" ? amount : 0;
+      const n = 44100;
+      const curve = new Float32Array(n);
+      const deg = Math.PI / 180;
+      for(let i=0;i<n;i++){
+        const x = i * 2 / n - 1;
+        curve[i] = (3 + k) * x * 20 * deg / (Math.PI + k * Math.abs(x));
+      }
+      return curve;
+    }
+
+    function resetFx(){
+      if(!state.audioCtx) return;
+      $("#gainSlider").value = "1";
+      $("#lpSlider").value = "12000";
+      $("#delaySlider").value = "0";
+      $("#distSlider").value = "0";
+
+      state.gainNode.gain.value = 1;
+      state.lpFilter.frequency.value = 12000;
+      state.delayNode.delayTime.value = 0;
+      state.delayFeedback.gain.value = 0;
+      state.distNode.curve = makeDistortionCurve(0);
+    }
+
+    let waveRAF = null;
+    function drawWaveLoop(){
+      if(!state.analyser) return;
+      const canvas = $("#waveCanvas");
+      const ctx = canvas.getContext("2d");
+      const bufferLen = state.analyser.fftSize;
+      const data = new Uint8Array(bufferLen);
+
+      const draw = () => {
+        if(!state.analyser){
+          if(waveRAF) cancelAnimationFrame(waveRAF);
+          waveRAF = null;
+          return;
+        }
+
+        state.analyser.getByteTimeDomainData(data);
+
+        // Clear
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+
+        // Background grid
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for(let i=1;i<6;i++){
+          const y = (canvas.height/6)*i;
+          ctx.moveTo(0,y); ctx.lineTo(canvas.width,y);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Wave
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const slice = canvas.width / bufferLen;
+        let x = 0;
+        for(let i=0;i<bufferLen;i++){
+          const v = data[i] / 128.0; // 0..2
+          const y = v * canvas.height/2;
+          if(i===0) ctx.moveTo(x,y);
+          else ctx.lineTo(x,y);
+          x += slice;
+        }
+        ctx.stroke();
+
+        if(state.pitchEnabled){
+          const freq = autoCorrelate(data, state.audioCtx.sampleRate);
+          if(freq > 0){
+            $("#pitchBadge").textContent = "Frekans: " + freq.toFixed(1) + " Hz";
+            const note = freqToNote(freq);
+            $("#noteBadge").textContent = "Nota: " + note.name + " (" + note.cents + " cents)";
+          }else{
+            $("#pitchBadge").textContent = "Frekans: - Hz";
+            $("#noteBadge").textContent = "Nota: -";
+          }
+        }
+
+        waveRAF = requestAnimationFrame(draw);
+      };
+      draw();
+    }
+
+    // Basit autocorrelation tabanlı pitch detection
+    // Kaynak fikir: klasik JS pitch detect örnekleri (özetlenmiş/yeniden yazılmış)
+    function autoCorrelate(byteData, sampleRate){
+      // byteData: 0..255 time domain
+      // Convert to float -1..1
+      const n = byteData.length;
+      const buf = new Float32Array(n);
+      for(let i=0;i<n;i++){
+        buf[i] = (byteData[i] - 128) / 128;
+      }
+
+      // RMS (çok düşükse sessiz)
+      let rms = 0;
+      for(let i=0;i<n;i++) rms += buf[i]*buf[i];
+      rms = Math.sqrt(rms/n);
+      if(rms < 0.02) return -1;
+
+      let r1 = 0, r2 = n-1;
+      // Sinyalin baş/sonundaki sessiz kısımları kırp
+      for(let i=0;i<n/2;i++){
+        if(Math.abs(buf[i]) < 0.02) r1 = i;
+        else break;
+      }
+      for(let i=1;i<n/2;i++){
+        if(Math.abs(buf[n-i]) < 0.02) r2 = n-i;
+        else break;
+      }
+      const trimmed = buf.slice(r1,r2);
+      const size = trimmed.length;
+
+      // Autocorrelation
+      const c = new Float32Array(size);
+      for(let lag=0;lag<size;lag++){
+        let sum = 0;
+        for(let i=0;i<size-lag;i++){
+          sum += trimmed[i] * trimmed[i+lag];
+        }
+        c[lag] = sum;
+      }
+
+      // İlk düşüşten sonra maksimumu bul
+      let d = 0;
+      while(d < size-1 && c[d] > c[d+1]) d++;
+
+      let maxVal = -1, maxPos = -1;
+      for(let i=d;i<size;i++){
+        if(c[i] > maxVal){
+          maxVal = c[i];
+          maxPos = i;
+        }
+      }
+      if(maxPos <= 0) return -1;
+
+      // Parabolik enterpolasyon (daha iyi frekans)
+      const x1 = c[maxPos-1], x2 = c[maxPos], x3 = c[maxPos+1] ?? c[maxPos];
+      const a = (x1 + x3 - 2*x2) / 2;
+      const b = (x3 - x1) / 2;
+      const shift = (a !== 0) ? (-b / (2*a)) : 0;
+      const period = maxPos + shift;
+
+      const freq = sampleRate / period;
+      if(!isFinite(freq) || freq < 50 || freq > 2000) return -1;
+      return freq;
+    }
+
+    function freqToNote(freq){
+      // A4 = 440 Hz
+      const A4 = 440;
+      const noteNames = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+
+      const n = 12 * (Math.log(freq / A4) / Math.log(2));
+      const nearest = Math.round(n);
+      const cents = Math.round((n - nearest) * 100);
+
+      const midi = 69 + nearest; // A4 midi 69
+      const name = noteNames[(midi + 1200) % 12];
+      const octave = Math.floor(midi/12) - 1;
+      return { name: name + octave, cents };
+    }
+
+    function togglePitch(){
+      if(!state.audioCtx) return;
+      state.pitchEnabled = !state.pitchEnabled;
+      $("#togglePitchBtn").textContent = state.pitchEnabled ? "🎼 Nota Tahmini: Açık" : "🎼 Nota Tahmini: Kapalı";
+    }
+
+    /************************************************************
+     * 5) Prompt Atölyesi
+     ************************************************************/
+    function makePrompt(){
+      const genre = $("#genreSel").value;
+      const mood = $("#moodSel").value;
+      const tempo = $("#tempoSel").value;
+      const inst = $("#instSel").value;
+      const extra = $("#extraInput").value.trim();
+
+      // Öğrenciyi yönlendiren “iyi” format
+      let prompt =
+`STYLE: ${genre}
+MOOD: ${mood}
+TEMPO: ${tempo}
+INSTRUMENTS: ${inst}
+STRUCTURE: intro (8 bars) → verse → chorus
+MIX: clean, modern, balanced dynamics`;
+
+      if(extra) prompt += `\nEXTRA: ${extra}`;
+
+      prompt += `\n\n(Öneri) Eğer vokal istiyorsan: "female vocal" / "male vocal" + dil belirt. İstemiyorsan: "no vocals".`;
+
+      $("#promptOutput").textContent = prompt;
+      $("#copyPromptBtn").disabled = false;
+    }
+
+    function copyText(text){
+      navigator.clipboard.writeText(text).then(() => toast("Kopyalandı."), () => toast("Kopyalanamadı.", "warn"));
+    }
+
+    /************************************************************
+     * 6) Araç Atlası (hocanın doküman mantığı)
+     *    Not: Buraya en yaygın araçları ekledim. İstersen çoğaltırız.
+     ************************************************************/
+    const TOOLS = [
+      // Modül 1 / Temeller
+      {
+        name: "Google Chrome Music Lab: Song Maker",
+        module: "Modül 1",
+        what: "Tarayıcıda ritim/melodi denemeleri yapmaya yarayan basit müzik aracı.",
+        tags: ["başlangıç","ritim","melodi","tarayıcı"],
+        link: "https://musiclab.chromeexperiments.com/Song-Maker/"
+      },
+      {
+        name: "Voicemod",
+        module: "Modül 1",
+        what: "Gerçek zamanlı ses efektleri ve ses dönüştürme (eğlenceli ve öğretici).",
+        tags: ["ses","efekt","mikrofon"],
+        link: "https://www.voicemod.net/"
+      },
+
+      // Modül 2 / Ses & Vokal
+      {
+        name: "ElevenLabs",
+        module: "Modül 2",
+        what: "Gerçekçi yapay ses üretimi ve bazı özelliklerde ses klonlama.",
+        tags: ["ses","vokal","tts","etik"],
+        link: "https://elevenlabs.io/"
+      },
+      {
+        name: "Synthesizer V",
+        module: "Modül 2",
+        what: "Yapay vokal (vokal sentezi) ile melodiyi sözlü hale getirme.",
+        tags: ["vokal","sentez","midi"],
+        link: "https://dreamtonics.com/synthesizerv/"
+      },
+
+      // Modül 3 / Müzik üretimi
+      {
+        name: "Suno",
+        module: "Modül 3",
+        what: "Metinden müzik/şarkı üretimi (prompt ile).",
+        tags: ["text-to-music","prompt","şarkı"],
+        link: "https://suno.com/"
+      },
+      {
+        name: "Udio",
+        module: "Modül 3",
+        what: "Prompt ile şarkı üretimi; farklı türlerde denemeler.",
+        tags: ["text-to-music","prompt","üretim"],
+        link: "https://www.udio.com/"
+      },
+      {
+        name: "Soundraw",
+        module: "Modül 3",
+        what: "Mood/tempo/genre seçerek AI müzik üretimi.",
+        tags: ["mood","tempo","genre"],
+        link: "https://soundraw.io/"
+      },
+      {
+        name: "Boomy",
+        module: "Modül 3",
+        what: "Hızlı şarkı üretimi, başlangıç seviyesine uygun.",
+        tags: ["hızlı","başlangıç","şarkı"],
+        link: "https://boomy.com/"
+      },
+
+      // Modül 4 / Düzenleme - ayırma
+      {
+        name: "LALAL.AI",
+        module: "Modül 4",
+        what: "Vokal / enstrüman ayırma (stem separation).",
+        tags: ["stem","ayırma","vokal","düzenleme"],
+        link: "https://www.lalal.ai/"
+      },
+
+      // Modül 5 / Remix - aranje
+      {
+        name: "BandLab (Mix Editor)",
+        module: "Modül 5",
+        what: "Online DAW: kayıt, aranje, basit mix işlemleri.",
+        tags: ["daw","arange","mix"],
+        link: "https://www.bandlab.com/"
+      }
+    ];
+
+    function renderTools(){
+      const q = $("#toolSearch").value.trim().toLowerCase();
+      const mod = $("#moduleFilter").value;
+
+      let filtered = TOOLS.filter(t => {
+        const matchMod = (mod === "all") ? true : (t.module === mod);
+        const hay = (t.name + " " + t.what + " " + t.tags.join(" ")).toLowerCase();
+        const matchQ = q ? hay.includes(q) : true;
+        return matchMod && matchQ;
+      });
+
+      $("#toolCountBadge").textContent = filtered.length + " araç";
+
+      const wrap = $("#toolCards");
+      wrap.innerHTML = "";
+      filtered.forEach(t => {
+        const card = document.createElement("div");
+        card.className = "toolcard";
+
+        const icon = iconForModule(t.module);
+        card.innerHTML = `
+          <div class="toolname">${icon} ${escapeHtml(t.name)}</div>
+          <div class="toolmeta">
+            <span>${escapeHtml(t.module)}</span>
+            ${t.tags.slice(0,3).map(x=>`<span>#${escapeHtml(x)}</span>`).join("")}
+          </div>
+          <div style="color: rgba(255,255,255,0.80); font-size: 13px; line-height:1.4;">
+            ${escapeHtml(t.what)}
+          </div>
+          <div style="margin-top:10px;">
+            <a href="${t.link}" target="_blank" rel="noopener">🔗 Resmî sayfa / araç</a>
+          </div>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
+    function iconForModule(m){
+      if(m === "Modül 1") return "🧩";
+      if(m === "Modül 2") return "🎙️";
+      if(m === "Modül 3") return "✨";
+      if(m === "Modül 4") return "🪓";
+      if(m === "Modül 5") return "🎛️";
+      return "🧰";
+    }
+
+    function escapeHtml(s){
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[c]));
+    }
+
+    /************************************************************
+     * 7) Görevler & Rozetler
+     ************************************************************/
+    function setTask(key, done){
+      state.tasks[key] = !!done;
+      localStorage.setItem(LS_KEYS.tasks, JSON.stringify(state.tasks));
+      syncTaskBadges();
+      renderTaskList();
+      updateOverallProgress();
+    }
+
+    function syncTaskBadges(){
+      // instrument
+      $("#taskInstrumentBadge").textContent = state.tasks.instrument ? "Tamamlandı ✅" : "Henüz işaretlenmedi";
+      $("#taskInstrumentBadge").className = state.tasks.instrument ? "badge good" : "badge";
+
+      $("#taskAudioBadge").textContent = state.tasks.audio ? "Tamamlandı ✅" : "Henüz işaretlenmedi";
+      $("#taskAudioBadge").className = state.tasks.audio ? "badge good" : "badge";
+
+      $("#taskPromptBadge").textContent = state.tasks.prompt ? "Tamamlandı ✅" : "Henüz işaretlenmedi";
+      $("#taskPromptBadge").className = state.tasks.prompt ? "badge good" : "badge";
+
+      $("#taskAtlasBadge").textContent = state.tasks.atlas ? "Tamamlandı ✅" : "Henüz işaretlenmedi";
+      $("#taskAtlasBadge").className = state.tasks.atlas ? "badge good" : "badge";
+
+      // badges (rozetler)
+      setBadge($("#badgeExplorer"), "🧭 Keşifçi", state.tasks.instrument);
+      setBadge($("#badgeAudio"), "🎧 Ses Dedektifi", state.tasks.audio);
+      setBadge($("#badgePrompt"), "🪄 Prompt Ustası", state.tasks.prompt);
+      setBadge($("#badgeAtlas"), "🧰 Araç Kâşifi", state.tasks.atlas);
+    }
+
+    function setBadge(el, name, on){
+      el.textContent = name + ": " + (on ? "Açık ✅" : "Kapalı");
+      el.className = on ? "badge good" : "badge";
+    }
+
+    function renderTaskList(){
+      const lines = [
+        `🎻 Enstrüman Tanıma: ${state.tasks.instrument ? "✅" : "⬜"}  (3 enstrüman dene, güven yüzdelerini not al)`,
+        `🎙️ Ses Laboratuvarı: ${state.tasks.audio ? "✅" : "⬜"}  (nota/frekans gözlemi + filtre deneyi)`,
+        `✍️ Prompt Atölyesi: ${state.tasks.prompt ? "✅" : "⬜"}  (sakin vs enerjik prompt yaz)`,
+        `🧰 Araç Atlası: ${state.tasks.atlas ? "✅" : "⬜"}  (1 aracı seç, derste kullanımını yaz)`
+      ];
+      $("#taskListMini").textContent = lines.join("\\n");
+    }
+
+    function updateOverallProgress(){
+      const total = Object.keys(state.tasks).length;
+      const done = Object.values(state.tasks).filter(Boolean).length;
+      const pct = total ? Math.round((done/total)*100) : 0;
+
+      $("#overallMeter").style.width = pct + "%";
+      $("#overallPct").textContent = pct + "%";
+      $("#overallText").textContent = `${done}/${total} görev tamamlandı`;
+
+      $("#overallMeter2").style.width = pct + "%";
+      $("#overallPct2").textContent = pct + "%";
+      $("#overallText2").textContent = `${done}/${total} görev tamamlandı`;
+    }
+
+    function exportProgress(){
+      const payload = {
+        version: 1,
+        tasks: state.tasks,
+        tmUrl: localStorage.getItem(LS_KEYS.tmUrl) || "",
+        labelHints: localStorage.getItem(LS_KEYS.labelHints) || "",
+        audioNotes: localStorage.getItem(LS_KEYS.audioNotes) || ""
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "future-beats-progress.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function importProgress(file){
+      const reader = new FileReader();
+      reader.onload = () => {
+        try{
+          const data = JSON.parse(reader.result);
+          if(data?.version !== 1) throw new Error("Sürüm uyumsuz.");
+          if(data.tasks) state.tasks = { ...state.tasks, ...data.tasks };
+
+          if(typeof data.tmUrl === "string") localStorage.setItem(LS_KEYS.tmUrl, data.tmUrl);
+          if(typeof data.labelHints === "string") localStorage.setItem(LS_KEYS.labelHints, data.labelHints);
+          if(typeof data.audioNotes === "string") localStorage.setItem(LS_KEYS.audioNotes, data.audioNotes);
+
+          loadLocal();
+          toast("İlerleme içeri alındı.", "good");
+        }catch(err){
+          alert("Dosya okunamadı: " + (err?.message || err));
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /************************************************************
+     * 8) UI event bağlama
+     ************************************************************/
+    $("#resetAllBtn").addEventListener("click", () => {
+      if(confirm("Tüm ilerleme ve kayıtlar silinsin mi?")) resetAll();
+    });
+
+    // Instrument buttons
+    $("#loadModelBtn").addEventListener("click", loadModel);
+    $("#saveModelBtn").addEventListener("click", saveModel);
+    $("#clearModelBtn").addEventListener("click", clearModel);
+
+    $("#startCamBtn").addEventListener("click", startCamera);
+    $("#stopCamBtn").addEventListener("click", stopCamera);
+
+    $("#toggleAutoPredictBtn").addEventListener("click", toggleAutoPredict);
+    $("#singlePredictBtn").addEventListener("click", singlePredict);
+
+    $("#predictInterval").addEventListener("change", () => {
+      // auto predict açıksa yeni aralık uygula
+      if(state.autoPredict){
+        toggleAutoPredict(); // kapat
+        toggleAutoPredict(); // aç (yeni interval)
+      }
+    });
+
+    // Audio buttons
+    $("#startMicBtn").addEventListener("click", startMic);
+    $("#stopMicBtn").addEventListener("click", stopMic);
+    $("#togglePitchBtn").addEventListener("click", togglePitch);
+
+    $("#gainSlider").addEventListener("input", (e) => {
+      if(state.gainNode) state.gainNode.gain.value = parseFloat(e.target.value);
+    });
+    $("#lpSlider").addEventListener("input", (e) => {
+      if(state.lpFilter) state.lpFilter.frequency.value = parseFloat(e.target.value);
+    });
+    $("#delaySlider").addEventListener("input", (e) => {
+      if(!state.delayNode || !state.delayFeedback) return;
+      const v = parseFloat(e.target.value);
+      state.delayNode.delayTime.value = v;
+      // feedback miktarını biraz “kibar” ayarlayalım
+      state.delayFeedback.gain.value = clamp(v * 0.6, 0, 0.55);
+    });
+    $("#distSlider").addEventListener("input", (e) => {
+      if(!state.distNode) return;
+      const v = parseInt(e.target.value, 10);
+      state.distNode.curve = makeDistortionCurve(v);
+    });
+    $("#resetFxBtn").addEventListener("click", resetFx);
+
+    $("#saveAudioNotesBtn").addEventListener("click", () => {
+      localStorage.setItem(LS_KEYS.audioNotes, $("#audioNotes").value);
+      toast("Notlar kaydedildi.");
+    });
+    $("#copyAudioNotesBtn").addEventListener("click", () => copyText($("#audioNotes").value));
+
+    // Prompt
+    $("#makePromptBtn").addEventListener("click", makePrompt);
+    $("#copyPromptBtn").addEventListener("click", () => copyText($("#promptOutput").textContent));
+
+    // Atlas
+    $("#toolSearch").addEventListener("input", renderTools);
+    $("#moduleFilter").addEventListener("change", renderTools);
+    $("#resetToolFiltersBtn").addEventListener("click", () => {
+      $("#toolSearch").value = "";
+      $("#moduleFilter").value = "all";
+      renderTools();
+    });
+
+    // Tasks buttons
+    $("#taskInstrumentDoneBtn").addEventListener("click", () => setTask("instrument", true));
+    $("#taskAudioDoneBtn").addEventListener("click", () => setTask("audio", true));
+    $("#taskPromptDoneBtn").addEventListener("click", () => setTask("prompt", true));
+    $("#taskAtlasDoneBtn").addEventListener("click", () => setTask("atlas", true));
+
+    $("#exportProgressBtn").addEventListener("click", exportProgress);
+    $("#importProgressBtn").addEventListener("click", () => $("#importFile").click());
+    $("#importFile").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if(f) importProgress(f);
+      e.target.value = "";
+    });
+
+    /************************************************************
+     * 9) Başlangıç ayarları
+     ************************************************************/
+    function init(){
+      updateNet();
+      loadLocal();
+
+      // Başlangıç dot durumları
+      setDot($("#camDot"), $("#camLabel"), "warn", "Kapalı");
+      setDot($("#micDot"), $("#micLabel"), "warn", "Kapalı");
+      setDot($("#aiDot"), $("#aiLabel"), "warn", "Hazır değil");
+
+      // İlk render
+      renderTools();
+      updateOverallProgress();
+
+      // TM url varsa otomatik göster ama otomatik yükleme yok (kontrollü)
+      if($("#tmUrl").value.trim()){
+        $("#predList").textContent =
+          "Kaydedilmiş model URL'si bulundu. 'Modeli Yükle'ye basarak kullanabilirsin.";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
